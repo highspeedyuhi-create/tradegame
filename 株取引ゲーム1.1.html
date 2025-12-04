@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>株式市場シミュレーション（イベント％＋半年配当）</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card-bg: #ffffff;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --border: #d1d5db;
+      --text-main: #111827;
+      --text-sub: #6b7280;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text-main);
+    }
+    h1 {
+      margin-bottom: 0.4em;
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h1 span.logo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.04);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      border: 1px solid #e5e7eb;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 4px 6px;
+      text-align: center;
+      font-size: 12px;
+    }
+    th {
+      background: #f3f4f6;
+      font-weight: 600;
+    }
+    input[type="number"], input[type="text"], select {
+      font-size: 12px;
+      padding: 3px 5px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+    input[type="number"]:focus, input[type="text"]:focus, select:focus {
+      outline: 2px solid var(--accent-soft);
+      border-color: var(--accent);
+    }
+    select {
+      padding-right: 20px;
+    }
+    .summary {
+      margin: 6px 0;
+      font-size: 14px;
+    }
+    .summary strong {
+      color: var(--accent);
+    }
+    .controls {
+      margin: 10px 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+    }
+    button {
+      padding: 6px 12px;
+      font-size: 13px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s, box-shadow 0.15s;
+      box-shadow: 0 2px 6px rgba(37,99,235,0.25);
+    }
+    button.secondary {
+      background: #ffffff;
+      color: var(--accent);
+      box-shadow: none;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    button.secondary:hover {
+      background: var(--accent-soft);
+    }
+    button:active {
+      transform: scale(0.97);
+      box-shadow: 0 1px 3px rgba(37,99,235,0.3);
+    }
+    .badge {
+      display:inline-block;
+      padding:2px 6px;
+      border-radius:999px;
+      font-size:0.7em;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+    .sector-IT { background:#dbeafe; }            /* ゲーム・IT */
+    .sector-Food { background:#dcfce7; }          /* 食品 */
+    .sector-Auto { background:#fef9c3; }          /* 自動車 */
+    .sector-Retail { background:#fae8ff; }        /* 小売 */
+    .sector-Fin { background:#e0f2fe; }           /* 金融・電力など */
+    .sector-Health { background:#fee2e2; }        /* 医薬・ヘルスケア */
+    .sector-Real { background:#ede9fe; }          /* 不動産・建設 */
+    .sector-Tour { background:#cffafe; }          /* 観光・サービス */
+    .sector-Startup { background:#fef2f2; }       /* スタートアップ（高リスク） */
+    .tag {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: var(--accent-soft);
+      color: #1d4ed8;
+    }
+    @media (max-width: 768px) {
+      th, td { font-size: 11px; padding: 3px; }
+      button { font-size: 12px; padding: 5px 10px; }
+      input[type="number"], input[type="text"] { width: 78px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1><span class="logo-dot"></span>金融教育シミュレーションゲーム</h1>
+
+    <!-- STEP1 表示/非表示トグルボタン -->
+    <div style="margin:10px 0;">
+      <button id="toggleSettings" class="secondary">
+        STEP1（ゲーム設定）を非表示
+      </button>
+    </div>
+
+    <!-- ゲーム設定カード（STEP1） -->
+    <div class="card" id="settingsCard">
+      <div class="card-header">
+        <div>
+          <div class="card-title">ゲーム設定</div>
+          <div class="card-sub">開始前に企業数・初期株価・配当利回りを調整してからスタートします。</div>
+        </div>
+        <span class="pill">STEP 1：授業前の準備</span>
+      </div>
+
+      <div class="summary">
+        初期資金：
+        <input type="number" id="initialCash" value="1000000" /> 円
+        <span class="tag">（1チームあたりのスタート資金）</span>
+      </div>
+
+      <table id="settingsTable">
+        <thead>
+          <tr>
+            <th>使用</th>
+            <th>企業コード</th>
+            <th>企業名</th>
+            <th>セクター</th>
+            <th>初期株価</th>
+            <th>年間配当利回り（％）</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <div class="controls">
+        <button id="applySettingsBtn">ゲーム開始 / 設定を反映</button>
+        <span class="tag">※少なくとも1社は「使用」にチェックを入れてください。</span>
+      </div>
+    </div>
+
+    <!-- チーム情報・サマリー（STEP2） -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">チーム情報・サマリー</div>
+          <div class="card-sub">ここにチーム名と、現在の資産状況が表示されます。</div>
+        </div>
+        <span class="pill">STEP 2：ゲーム中の確認</span>
+      </div>
+
+      <div class="summary">
+        チーム名：
+        <input type="text" id="teamName" placeholder="1組A班 など" />
+      </div>
+
+      <div class="summary">
+        現金残高：<strong><span id="cashBalance">0</span> 円</strong>　
+        株の評価額合計：<strong><span id="stocksValue">0</span> 円</strong>　
+        総資産：<strong><span id="totalEquity">0</span> 円</strong>
+      </div>
+    </div>
+
+    <!-- 保有銘柄一覧（STEP3） -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">保有銘柄一覧</div>
+          <div class="card-sub">イベント％や売買、配当の結果がここに反映されます。</div>
+        </div>
+        <span class="pill">STEP 3：ゲーム進行</span>
+      </div>
+
+      <table id="stockTable">
+        <thead>
+          <tr>
+            <th>企業</th>
+            <th>セクター</th>
+            <th>株価</th>
+            <th>保有株数</th>
+            <th>評価額</th>
+            <th>年間配当利回り</th>
+            <th>半年ごとの配当額</th>
+            <th>イベント％（＋/− と整数）</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- 操作カード -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">操作パネル</div>
+      </div>
+
+      <div class="controls">
+        <span class="tag">◆ イベント（先生がニュースカードを出したあとに、生徒が％を入力）</span>
+      </div>
+      <div class="controls">
+        <button id="applyEvents">イベント％を適用して株価更新</button>
+        <button id="clearEvents" class="secondary">イベント％をリセット</button>
+        <span class="tag">※ 例）「+ 10」→ +10％、「- 8」→ -8％</span>
+      </div>
+
+      <div class="controls">
+        <span class="tag">◆ 売買（先生が「売買フェーズ」と言ったときにのみ操作）</span>
+      </div>
+      <div class="controls">
+        <label>銘柄：
+          <select id="tradeCompany"></select>
+        </label>
+        <label>株数：
+          <input type="number" id="tradeShares" value="100" step="100" />
+        </label>
+        <button id="buyButton">買う（BUY）</button>
+        <button id="sellButton" class="secondary">売る（SELL）</button>
+      </div>
+
+      <div class="controls">
+        <span class="tag">◆ 配当（ゲーム内で「半年経過」とみなすタイミングで押す）</span>
+      </div>
+      <div class="controls">
+        <button id="payDividend">配当を受け取る（半年ぶん）</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ベースの企業データ：ここが「デフォルト設定」
+    const baseCompanies = [
+      { code: "A", name: "ネクストワンゲームズ",       sector: "ゲーム・IT",         css: "sector-IT",      defaultPrice: 1000, defaultYield: 0.5 },
+      { code: "B", name: "トリプルリンクIT",           sector: "ゲーム・IT",         css: "sector-IT",      defaultPrice: 1200, defaultYield: 0.3 },
+      { code: "C", name: "フレッシュライフ食品",       sector: "食品",               css: "sector-Food",    defaultPrice: 800,  defaultYield: 2.0 },
+      { code: "D", name: "ファミリープラス食品",       sector: "食品",               css: "sector-Food",    defaultPrice: 700,  defaultYield: 1.8 },
+      { code: "E", name: "ミライモーターズ",           sector: "自動車",             css: "sector-Auto",    defaultPrice: 900,  defaultYield: 0.0 },
+      { code: "F", name: "タカミエンジニアリング",     sector: "自動車",             css: "sector-Auto",    defaultPrice: 1100, defaultYield: 1.2 },
+      { code: "G", name: "ユーストレンド",             sector: "小売",               css: "sector-Retail",  defaultPrice: 700,  defaultYield: 0.7 },
+      { code: "H", name: "スマイルドラッグ",           sector: "小売",               css: "sector-Retail",  defaultPrice: 600,  defaultYield: 1.0 },
+      { code: "I", name: "サクラ銀行",                 sector: "金融",               css: "sector-Fin",     defaultPrice: 1500, defaultYield: 3.0 },
+      { code: "J", name: "カゴシマ電力",               sector: "電力・インフラ",     css: "sector-Fin",     defaultPrice: 500,  defaultYield: 2.5 },
+      { code: "K", name: "ホープメディカルHD",         sector: "医薬・ヘルスケア",   css: "sector-Health",  defaultPrice: 1300, defaultYield: 1.5 },
+      { code: "L", name: "サンライト不動産",           sector: "不動産・建設",       css: "sector-Real",    defaultPrice: 900,  defaultYield: 2.2 },
+      { code: "M", name: "ジャパンツーリズムサービス", sector: "観光・サービス",     css: "sector-Tour",    defaultPrice: 800,  defaultYield: 0.8 },
+      { code: "N", name: "バイオフューチャー研究所",   sector: "スタートアップ",     css: "sector-Startup", defaultPrice: 700,  defaultYield: 0.0 },
+      { code: "O", name: "クラウドマインドAI",         sector: "スタートアップ",     css: "sector-Startup", defaultPrice: 900,  defaultYield: 0.0 }
+    ];
+
+    let companies = [];
+    let cash = 0;
+
+    const settingsTbody = document.querySelector("#settingsTable tbody");
+    const stockTbody = document.querySelector("#stockTable tbody");
+    const cashSpan = document.getElementById("cashBalance");
+    const stocksValueSpan = document.getElementById("stocksValue");
+    const totalEquitySpan = document.getElementById("totalEquity");
+    const initialCashInput = document.getElementById("initialCash");
+
+    const tradeCompanySelect = document.getElementById("tradeCompany");
+    const tradeSharesInput = document.getElementById("tradeShares");
+    const buyButton = document.getElementById("buyButton");
+    const sellButton = document.getElementById("sellButton");
+    const applySettingsBtn = document.getElementById("applySettingsBtn");
+
+    function formatYen(num) {
+      return Math.round(num).toLocaleString("ja-JP");
+    }
+
+    // 設定テーブル
+    function buildSettingsTable() {
+      settingsTbody.innerHTML = "";
+      baseCompanies.forEach((c) => {
+        const tr = document.createElement("tr");
+
+        const useCell = document.createElement("td");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.id = `cfg-use-${c.code}`;
+        checkbox.checked = true;
+        useCell.appendChild(checkbox);
+
+        const codeCell = document.createElement("td");
+        codeCell.textContent = c.code;
+
+        const nameCell = document.createElement("td");
+        nameCell.textContent = c.name;
+
+        const sectorCell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `badge ${c.css}`;
+        badge.textContent = c.sector;
+        sectorCell.appendChild(badge);
+
+        const priceCell = document.createElement("td");
+        const priceInput = document.createElement("input");
+        priceInput.type = "number";
+        priceInput.min = 0;
+        priceInput.value = c.defaultPrice;
+        priceInput.id = `cfg-price-${c.code}`;
+        priceCell.appendChild(priceInput);
+
+        const yieldCell = document.createElement("td");
+        const yieldInput = document.createElement("input");
+        yieldInput.type = "number";
+        yieldInput.step = "0.1";
+        yieldInput.value = c.defaultYield;
+        yieldInput.id = `cfg-yield-${c.code}`;
+        yieldCell.appendChild(yieldInput);
+
+        [useCell, codeCell, nameCell, sectorCell, priceCell, yieldCell].forEach(td => tr.appendChild(td));
+        settingsTbody.appendChild(tr);
+      });
+    }
+
+    // メインテーブル
+    function createStockTable() {
+      stockTbody.innerHTML = "";
+      companies.forEach((c, index) => {
+        const tr = document.createElement("tr");
+
+        const nameCell = document.createElement("td");
+        nameCell.textContent = `${c.code}：${c.name}`;
+
+        const sectorCell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `badge ${c.css}`;
+        badge.textContent = c.sector;
+        sectorCell.appendChild(badge);
+
+        const priceCell = document.createElement("td");
+        priceCell.id = `price-${index}`;
+
+        const sharesCell = document.createElement("td");
+        sharesCell.id = `shares-${index}`;
+
+        const valueCell = document.createElement("td");
+        valueCell.id = `value-${index}`;
+
+        const yieldCell = document.createElement("td");
+        yieldCell.textContent = (c.dividendYieldAnnual * 100).toFixed(1) + "%";
+
+        const divCell = document.createElement("td");
+        divCell.id = `div-${index}`;
+
+        // ★ イベント％入力（符号セレクト＋整数％）
+        const eventCell = document.createElement("td");
+
+        const signSelect = document.createElement("select");
+        const optPlus = document.createElement("option");
+        optPlus.value = "plus";
+        optPlus.textContent = "+";
+        const optMinus = document.createElement("option");
+        optMinus.value = "minus";
+        optMinus.textContent = "-";
+        signSelect.appendChild(optPlus);
+        signSelect.appendChild(optMinus);
+        signSelect.value = c.eventSign || "plus";
+        signSelect.style.width = "50px";
+        signSelect.style.marginRight = "4px";
+
+        const percentInput = document.createElement("input");
+        percentInput.type = "number";
+        percentInput.step = "1";
+        percentInput.min = "0";
+        percentInput.value = (typeof c.eventPercent === "number") ? c.eventPercent : 0;
+        percentInput.style.width = "70px";
+
+        signSelect.addEventListener("change", () => {
+          c.eventSign = signSelect.value;
+        });
+        percentInput.addEventListener("input", () => {
+          const v = Number(percentInput.value);
+          c.eventPercent = isNaN(v) ? 0 : v;
+        });
+
+        eventCell.appendChild(signSelect);
+        eventCell.appendChild(percentInput);
+
+        [nameCell, sectorCell, priceCell, sharesCell, valueCell, yieldCell, divCell, eventCell]
+          .forEach(td => tr.appendChild(td));
+
+        stockTbody.appendChild(tr);
+      });
+      updateView();
+    }
+
+    // サマリー更新
+    function updateView() {
+      let totalStocksValue = 0;
+      companies.forEach((c, index) => {
+        const priceCell = document.getElementById(`price-${index}`);
+        const sharesCell = document.getElementById(`shares-${index}`);
+        const valueCell = document.getElementById(`value-${index}`);
+        const divCell = document.getElementById(`div-${index}`);
+
+        const value = c.price * c.shares;
+        const halfYearDividend = c.price * c.shares * (c.dividendYieldAnnual / 2);
+
+        if (priceCell) priceCell.textContent = formatYen(c.price);
+        if (sharesCell) sharesCell.textContent = c.shares;
+        if (valueCell) valueCell.textContent = formatYen(value);
+        if (divCell) divCell.textContent = formatYen(halfYearDividend);
+
+        totalStocksValue += value;
+      });
+
+      cashSpan.textContent = formatYen(cash);
+      stocksValueSpan.textContent = formatYen(totalStocksValue);
+      totalEquitySpan.textContent = formatYen(totalStocksValue + cash);
+    }
+
+    function setupTradeSelect() {
+      tradeCompanySelect.innerHTML = "";
+      companies.forEach((c, index) => {
+        const opt = document.createElement("option");
+        opt.value = index;
+        opt.textContent = `${c.code}：${c.name}`;
+        tradeCompanySelect.appendChild(opt);
+      });
+    }
+
+    // 設定反映
+    applySettingsBtn.addEventListener("click", () => {
+      const newCompanies = [];
+      baseCompanies.forEach((base) => {
+        const use = document.getElementById(`cfg-use-${base.code}`).checked;
+        if (!use) return;
+
+        const priceInput = document.getElementById(`cfg-price-${base.code}`);
+        const yieldInput = document.getElementById(`cfg-yield-${base.code}`);
+
+        const price = Number(priceInput.value) || base.defaultPrice;
+        const yieldPct = Number(yieldInput.value);
+        const yieldValue = isNaN(yieldPct) ? (base.defaultYield / 100) : (yieldPct / 100);
+
+        newCompanies.push({
+          code: base.code,
+          name: base.name,
+          sector: base.sector,
+          css: base.css,
+          price: price,
+          dividendYieldAnnual: yieldValue,
+          shares: 0,
+          // イベント入力用：符号＋整数％
+          eventSign: "plus",
+          eventPercent: 0
+        });
+      });
+
+      if (newCompanies.length === 0) {
+        alert("少なくとも1社は「使用する」にチェックを入れてください。");
+        return;
+      }
+
+      companies = newCompanies;
+      cash = Number(initialCashInput.value) || 0;
+
+      createStockTable();
+      setupTradeSelect();
+      updateView();
+      alert("設定を反映してゲームを開始しました！");
+    });
+
+    // イベント％適用（符号＋整数％ → 小数に変換して計算）
+    document.getElementById("applyEvents").addEventListener("click", () => {
+      if (companies.length === 0) {
+        alert("まずは「ゲーム開始 / 設定を反映」を押してください。");
+        return;
+      }
+      companies.forEach(c => {
+        const sign = c.eventSign === "minus" ? -1 : 1;
+        const pct = c.eventPercent || 0;  // 例: 10 → +10％
+        if (pct === 0) return;
+        const factor = 1 + sign * (pct / 100);
+        c.price = Math.round(c.price * factor);
+      });
+      createStockTable();
+      alert("イベント％を適用して株価を更新しました。");
+    });
+
+    // イベントリセット
+    document.getElementById("clearEvents").addEventListener("click", () => {
+      companies.forEach(c => {
+        c.eventSign = "plus";
+        c.eventPercent = 0;
+      });
+      createStockTable();
+    });
+
+    // 配当（半年分）
+    document.getElementById("payDividend").addEventListener("click", () => {
+      if (companies.length === 0) {
+        alert("まずは「ゲーム開始 / 設定を反映」を押してください。");
+        return;
+      }
+      let totalDividend = 0;
+      companies.forEach(c => {
+        totalDividend += c.price * c.shares * (c.dividendYieldAnnual / 2);
+      });
+      cash += totalDividend;
+      updateView();
+      alert("この半年分の配当金 合計 " + formatYen(totalDividend) + " 円を受け取りました！");
+    });
+
+    // 売買
+    buyButton.addEventListener("click", () => {
+      if (companies.length === 0) {
+        alert("まずは「ゲーム開始 / 設定を反映」を押してください。");
+        return;
+      }
+      const idx = Number(tradeCompanySelect.value);
+      const qty = Number(tradeSharesInput.value) || 0;
+      if (qty <= 0) {
+        alert("買う株数を正しく入力してください。");
+        return;
+      }
+      const c = companies[idx];
+      const cost = c.price * qty;
+      if (cash < cost) {
+        alert("資金が足りません。");
+        return;
+      }
+      cash -= cost;
+      c.shares += qty;
+      updateView();
+    });
+
+    sellButton.addEventListener("click", () => {
+      if (companies.length === 0) {
+        alert("まずは「ゲーム開始 / 設定を反映」を押してください。");
+        return;
+      }
+      const idx = Number(tradeCompanySelect.value);
+      const qty = Number(tradeSharesInput.value) || 0;
+      const c = companies[idx];
+      if (qty <= 0) {
+        alert("売る株数を正しく入力してください。");
+        return;
+      }
+      if (c.shares < qty) {
+        alert("その株数は保有していません。");
+        return;
+      }
+      const revenue = c.price * qty;
+      c.shares -= qty;
+      cash += revenue;
+      updateView();
+    });
+
+    // STEP1 表示/非表示トグル
+    document.getElementById("toggleSettings").addEventListener("click", () => {
+      const card = document.getElementById("settingsCard");
+      const btn = document.getElementById("toggleSettings");
+      if (card.style.display === "none") {
+        card.style.display = "block";
+        btn.textContent = "STEP1（ゲーム設定）を非表示";
+      } else {
+        card.style.display = "none";
+        btn.textContent = "STEP1（ゲーム設定）を表示";
+      }
+    });
+
+    // 初期描画
+    buildSettingsTable();
+    applySettingsBtn.click();
+  </script>
+</body>
+</html>
